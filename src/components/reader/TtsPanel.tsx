@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Cloud, Download, Loader2, Minus, Pause, Play, Plus, Smartphone, Square, Trash2, X } from 'lucide-react';
+import { Cloud, Download, Globe, Loader2, Minus, Pause, Play, Plus, Smartphone, Square, Trash2, X } from 'lucide-react';
 import { useTranslation } from '../../i18n';
 import { Select } from '../common/Select';
 import { ttsService } from '../../services/ttsService';
 import { ServerTtsSection } from './ServerTtsSection';
+import { EdgeTtsSection } from './EdgeTtsSection';
 import type { AudioTrack, TtsEngine } from '../../types/serverTts';
 import type { ReaderSettings } from '../../types/reader';
 import type { TtsLang, TtsPlaybackState, TtsVoice } from '../../types/tts';
@@ -47,9 +48,11 @@ interface TtsPanelProps {
 
 /**
  * Where read-aloud audio comes from: the chosen engine; without a choice, the device when a
- * Piper voice was set up before, the server otherwise. Never the server without one.
+ * Piper voice was set up before, the server otherwise. Never the server without one. Edge
+ * voices send the text to Microsoft, so they are used only when chosen.
  */
 export const resolveTtsEngine = (settings: ReaderSettings, serverConfigured: boolean): TtsEngine => {
+  if (settings.ttsEngine === 'edge') return 'edge';
   if (!serverConfigured) return 'device';
   if (settings.ttsEngine) return settings.ttsEngine;
   return settings.ttsVoiceRu || settings.ttsVoiceEn ? 'device' : 'server';
@@ -164,7 +167,7 @@ export const TtsPanel: React.FC<TtsPanelProps> = ({
     const rounded = Math.round(value * 10) / 10;
     onUpdateSettings({ ttsSpeed: Math.min(TTS_MAX_SPEED, Math.max(TTS_MIN_SPEED, rounded)) });
   };
-  const hasVoice = engine === 'server' || voices.some((v) => v.installed);
+  const hasVoice = engine !== 'device' || voices.some((v) => v.installed);
   const setEngine = (next: TtsEngine) => {
     if (next === engine) return;
     if (playbackState !== 'idle') onStop();
@@ -220,18 +223,26 @@ export const TtsPanel: React.FC<TtsPanelProps> = ({
           </div>
         </div>
 
-        {serverConfigured && (
-          <div className="settings-section">
-            <label className="settings-label">{t('tts.engine')}</label>
-            <div className="segmented-control">
-              <button
-                type="button"
-                className={`segmented-btn ${engine === 'device' ? 'active' : ''}`}
-                onClick={() => setEngine('device')}
-              >
-                <Smartphone size={16} />
-                <span>{t('tts.engineDevice')}</span>
-              </button>
+        <div className="settings-section">
+          <label className="settings-label">{t('tts.engine')}</label>
+          <div className="segmented-control">
+            <button
+              type="button"
+              className={`segmented-btn ${engine === 'device' ? 'active' : ''}`}
+              onClick={() => setEngine('device')}
+            >
+              <Smartphone size={16} />
+              <span>{t('tts.engineDevice')}</span>
+            </button>
+            <button
+              type="button"
+              className={`segmented-btn ${engine === 'edge' ? 'active' : ''}`}
+              onClick={() => setEngine('edge')}
+            >
+              <Globe size={16} />
+              <span>{t('tts.engineEdge')}</span>
+            </button>
+            {serverConfigured && (
               <button
                 type="button"
                 className={`segmented-btn ${engine === 'server' ? 'active' : ''}`}
@@ -240,9 +251,9 @@ export const TtsPanel: React.FC<TtsPanelProps> = ({
                 <Cloud size={16} />
                 <span>{t('tts.engineServer')}</span>
               </button>
-            </div>
+            )}
           </div>
-        )}
+        </div>
 
         {/* Playback */}
         <div className="tts-controls">
@@ -334,6 +345,8 @@ export const TtsPanel: React.FC<TtsPanelProps> = ({
             playbackState={playbackState}
             onStop={onStop}
           />
+        ) : engine === 'edge' ? (
+          <EdgeTtsSection settings={settings} onUpdateSettings={onUpdateSettings} />
         ) : (
           <>
         {voiceSelect('ru', t('tts.voiceRu'))}

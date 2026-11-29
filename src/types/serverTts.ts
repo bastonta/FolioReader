@@ -105,5 +105,8 @@ export interface AudioDownloadProgress {
   totalBytes: number;
 }
 
-/** Where read-aloud audio comes from. */
-export type TtsEngine = 'device' | 'server';
+/**
+ * Where read-aloud audio comes from: Piper voices on the device, Microsoft Edge voices online
+ * (`services/edgeTtsClient.ts`), or the Folio server.
+ */
+export type TtsEngine = 'device' | 'edge' | 'server';

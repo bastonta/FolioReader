@@ -32,10 +32,16 @@ export interface Utterance {
   lang: TtsLang | null;
 }
 
+/** Audio of one utterance: PCM samples (device voices) or an encoded file (MP3 of Edge voices). */
+export type SpeechAudio = TtsAudio | Blob;
+
+/** Turns an utterance into audio: the engine behind the player. */
+export type Synthesize = (utterance: Utterance, speed: number) => Promise<SpeechAudio>;
+
 export interface TtsPlayerOptions {
   getView: () => TtsView | null;
-  /** Installed voice chosen for each language */
-  getVoices: () => Partial<Record<TtsLang, string>>;
+  /** Speaks one utterance; asked again for every sentence, so it may follow the settings */
+  synthesize: Synthesize;
   getSpeed: () => number;
   onStateChange: (state: TtsPlaybackState) => void;
   onError: (error: unknown) => void;
@@ -131,14 +137,27 @@ export const parseSsml = (ssml: string): Utterance[] => {
   return pieces;
 };
 
+/**
+ * Synthesis with the Piper voices of the core (`tts_synthesize`): the voice chosen for the
+ * language of the text, else any chosen voice.
+ */
+export const deviceSynthesize =
+  (getVoices: () => Partial<Record<TtsLang, string>>): Synthesize =>
+  (utterance, speed) => {
+    const voices = getVoices();
+    const lang = detectLang(utterance.text, utterance.lang);
+    const voice = (lang && voices[lang]) || voices.ru || voices.en;
+    return voice ? ttsService.synthesize(voice, utterance.text, speed) : Promise.reject(new TtsNoVoiceError());
+  };
+
 interface QueueItem {
   utterance: Utterance;
-  audio?: Promise<TtsAudio>;
+  audio?: Promise<AudioBuffer>;
 }
 
 /**
- * Reads the open book aloud with the voices of the core (`tts_synthesize`), starting at
- * the visible page: sentence by sentence, highlighting the sentence spoken and turning the
+ * Reads the open book aloud with the voices of `options.synthesize`, starting at the visible
+ * page: sentence by sentence, highlighting the sentence spoken and turning the
  * pages (and sections) as it goes.
  */
 export class TtsPlayer {
@@ -306,19 +325,23 @@ export class TtsPlayer {
     const speed = this.#options.getSpeed();
     for (const item of this.#queue.slice(0, LOOKAHEAD)) {
       if (item.audio) continue;
-      const voice = this.#voiceFor(item.utterance);
-      item.audio = voice
-        ? ttsService.synthesize(voice, item.utterance.text, speed)
-        : Promise.reject(new TtsNoVoiceError());
+      item.audio = this.#options.synthesize(item.utterance, speed).then((audio) => this.#toBuffer(audio));
       // Awaited in the loop; this keeps a rejection of audio never awaited from being reported
       item.audio.catch(() => {});
     }
   }
 
-  #voiceFor(utterance: Utterance): string | undefined {
-    const voices = this.#options.getVoices();
-    const lang = detectLang(utterance.text, utterance.lang);
-    return (lang && voices[lang]) || voices.ru || voices.en;
+  /** Decoded ahead of playback, so that the next sentence starts right away. */
+  async #toBuffer(audio: SpeechAudio): Promise<AudioBuffer> {
+    const context = this.#ensureContext();
+    if (audio instanceof Blob) {
+      // An empty file: nothing to say for this utterance
+      if (audio.size === 0) return context.createBuffer(1, 1, context.sampleRate);
+      return context.decodeAudioData(await audio.arrayBuffer());
+    }
+    const buffer = context.createBuffer(1, Math.max(1, audio.samples.length), audio.sampleRate);
+    buffer.copyToChannel(audio.samples, 0);
+    return buffer;
   }
 
   /** Opens the next section and queues its text. False at the end of the book. */
@@ -341,12 +364,10 @@ export class TtsPlayer {
     return true;
   }
 
-  #play(audio: TtsAudio, run: number): Promise<void> {
+  #play(buffer: AudioBuffer, run: number): Promise<void> {
     const context = this.#context;
-    if (!context || audio.samples.length === 0 || run !== this.#run) return Promise.resolve();
+    if (!context || run !== this.#run) return Promise.resolve();
     return new Promise<void>((resolve) => {
-      const buffer = context.createBuffer(1, audio.samples.length, audio.sampleRate);
-      buffer.copyToChannel(audio.samples, 0);
       const source = context.createBufferSource();
       source.buffer = buffer;
       source.connect(context.destination);

@@ -148,6 +148,10 @@ export interface ReaderSettings {
   ttsEngine?: TtsEngine;
   /** Voice of the Folio server; its default voice when absent */
   ttsServerVoice?: string;
+  /** Edge voice (`EdgeVoice.id`) for Russian text; `EDGE_DEFAULT_VOICES.ru` when absent */
+  ttsEdgeVoiceRu?: string;
+  /** Edge voice (`EdgeVoice.id`) for English text; `EDGE_DEFAULT_VOICES.en` when absent */
+  ttsEdgeVoiceEn?: string;
 }
 
 export interface FootnoteData {

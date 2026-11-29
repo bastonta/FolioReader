@@ -51,6 +51,8 @@ pub fn run() {
     builder
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_http::init())
+        // Edge read-aloud voices: a WebSocket with the headers Edge wants, which a WebView cannot send
+        .plugin(tauri_plugin_websocket::init())
         .setup(|app| {
             let app_handle = app.handle();
             let base_dir = get_app_base_dir(app_handle).unwrap_or_else(|_| PathBuf::from("."));

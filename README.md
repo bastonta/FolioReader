@@ -146,7 +146,7 @@ FolioReader/
 - **Database**: [SQLx](https://github.com/launchbadge/sqlx) with SQLite
 - **Networking**: [Reqwest](https://github.com/seanmonstar/reqwest) (with cookie jar)
 - **Serialization**: [Serde](https://serde.rs/) & [serde_json](https://github.com/serde-rs/json)
-- **Text-to-Speech**: [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 1.13 (ONNX Runtime + espeak-ng) running [Piper](https://github.com/rhasspy/piper) voices
+- **Text-to-Speech**: [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 1.13 (ONNX Runtime + espeak-ng) running [Piper](https://github.com/rhasspy/piper) voices; online Microsoft Edge voices over `tauri-plugin-websocket`
 
 ---
 
