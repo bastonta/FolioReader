@@ -1,5 +1,6 @@
 import type { TtsAudio, TtsLang, TtsPlaybackState } from '../types/tts';
 import { ttsService } from './ttsService';
+import { ReaderHighlighter } from './ttsHighlight';
 
 /** The part of foliate-js `TTS` (tts.js) the player uses. */
 interface FoliateTts {
@@ -49,8 +50,6 @@ export class TtsNoVoiceError extends Error {
 }
 
 const XML_NS = 'http://www.w3.org/XML/1998/namespace';
-const HIGHLIGHT_NAME = 'folio-tts';
-const HIGHLIGHT_STYLE_ID = 'folio-tts-highlight-style';
 /** Sentences synthesized ahead of the one playing */
 const LOOKAHEAD = 2;
 /** Longer text is cut (at punctuation or spaces) so that one synthesis stays short */
@@ -137,11 +136,6 @@ interface QueueItem {
   audio?: Promise<TtsAudio>;
 }
 
-type HighlightWindow = Window & {
-  CSS?: { highlights?: Map<string, unknown> };
-  Highlight?: new (...ranges: Range[]) => unknown;
-};
-
 /**
  * Reads the open book aloud with the voices of the core (`tts_synthesize`), starting at
  * the visible page: sentence by sentence, highlighting the sentence spoken and turning the
@@ -158,10 +152,11 @@ export class TtsPlayer {
   #queue: QueueItem[] = [];
   /** The TTS of the current section has no more blocks */
   #sectionEnded = false;
-  #highlightedDocs = new Set<Document>();
+  readonly #highlighter: ReaderHighlighter;
 
   constructor(options: TtsPlayerOptions) {
     this.#options = options;
+    this.#highlighter = new ReaderHighlighter(() => options.getView());
   }
 
   get state(): TtsPlaybackState {
@@ -369,43 +364,10 @@ export class TtsPlayer {
   }
 
   #highlight(range: Range) {
-    const doc = range.startContainer.ownerDocument;
-    const win = doc?.defaultView as HighlightWindow | null;
-    if (doc && win?.CSS?.highlights && typeof win.Highlight === 'function') {
-      if (!doc.getElementById(HIGHLIGHT_STYLE_ID)) {
-        const style = doc.createElement('style');
-        style.id = HIGHLIGHT_STYLE_ID;
-        style.textContent = `::highlight(${HIGHLIGHT_NAME}) { background-color: rgba(255, 196, 0, 0.35); }`;
-        (doc.head ?? doc.documentElement).appendChild(style);
-      }
-      win.CSS.highlights.set(HIGHLIGHT_NAME, new win.Highlight(range));
-      this.#highlightedDocs.add(doc);
-    }
-    if (!this.#isVisible(range)) {
-      // 'navigation' (not 'selection'): the engine would select the sentence otherwise
-      void this.#options.getView()?.renderer.scrollToAnchor(range, false);
-    }
-  }
-
-  #isVisible(range: Range): boolean {
-    const visible = this.#options.getView()?.lastLocation?.range;
-    if (!visible || visible.startContainer.ownerDocument !== range.startContainer.ownerDocument) {
-      return false;
-    }
-    try {
-      return (
-        range.compareBoundaryPoints(Range.START_TO_START, visible) >= 0 &&
-        range.compareBoundaryPoints(Range.END_TO_END, visible) <= 0
-      );
-    } catch {
-      return false;
-    }
+    this.#highlighter.show(range);
   }
 
   #clearHighlight() {
-    for (const doc of this.#highlightedDocs) {
-      (doc.defaultView as HighlightWindow | null)?.CSS?.highlights?.delete(HIGHLIGHT_NAME);
-    }
-    this.#highlightedDocs.clear();
+    this.#highlighter.clear();
   }
 }

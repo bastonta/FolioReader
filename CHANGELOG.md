@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Read aloud: offline text-to-speech in the reader (headphones button in the header). Russian and English Piper voices (about 64 MB each) are downloaded on demand and run on the device by sherpa-onnx; reading starts at the visible page, highlights the sentence being read, turns pages and chapters, and can be paused, resumed and stopped from the panel or the mini player. Cyrillic sentences go to the Russian voice and Latin ones to the English voice; the speed is adjustable (0.5×–2×).
+- Read aloud with the voices of the Folio server ("Folio server" in the read-aloud panel; chosen by default when the server is configured and no Piper voice was set up). Paragraphs go to `POST /tts/synthesize` a few ahead of playback and the sentence being read is highlighted from the server's timings; a voice or speed change applies at once. Works for any book, also one that is not on the server.
+- Audiobooks: when the server has read a book aloud in advance (`GenerateAudio` job), the panel shows its tracks (sections, duration, size) for the chosen voice and downloads them to the device (`audio_download_tracks`, kept in `{app data}/audio/{serverBookId}/`), so the book plays offline. A download can be cancelled and resumed later, only missing or replaced tracks are fetched, and the audio of a voice can be removed from the device. Playback prefers a downloaded track, then live synthesis, then the server's track.
 
 ## [0.9.1] - 2026-11-15
 

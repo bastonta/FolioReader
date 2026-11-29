@@ -206,3 +206,53 @@ export function apiPut<T = unknown>(
 export function apiDelete<T = unknown>(path: string): Promise<T> {
   return apiFetch<T>(path, { method: 'DELETE' });
 }
+
+/**
+ * GETs a binary resource of the API (e.g. audio) with the access token, refreshing it once on
+ * 401 like `apiFetch`. `path` is relative to `/api` (a leading `/api` is accepted too, as the
+ * server writes its own URLs that way). No timeout unless `signal` gives one.
+ */
+export async function apiGetBytes(
+  path: string,
+  options: { signal?: AbortSignal } = {},
+): Promise<ArrayBuffer> {
+  const relative = path.startsWith('/api/') ? path.slice(4) : path;
+  const url = `${apiBase()}${relative}`;
+  const send = async (token: string | null) => {
+    const headers = new Headers();
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+    try {
+      const res = await fetch(url, { method: 'GET', headers, signal: options.signal });
+      notifyConnectionRestored();
+      return res;
+    } catch (netErr: any) {
+      if (options.signal?.aborted) throw netErr;
+      notifyConnectionLost();
+      throw {
+        status: 0,
+        message: netErr?.message || 'Network error: server unreachable',
+        data: netErr,
+      } as ApiError;
+    }
+  };
+
+  let res = await send(getAccessToken());
+  if (res.status === 401) {
+    let newToken: string;
+    try {
+      newToken = await refreshAccessToken();
+    } catch (refreshErr: unknown) {
+      if (refreshErr instanceof SessionRejectedError) {
+        throw { status: 401, message: 'Session expired' } as ApiError;
+      }
+      throw {
+        status: 0,
+        message: 'Network error: session refresh failed, will retry later',
+        data: refreshErr,
+      } as ApiError;
+    }
+    res = await send(newToken);
+  }
+  if (!res.ok) throw await parseErrorBody(res);
+  return res.arrayBuffer();
+}

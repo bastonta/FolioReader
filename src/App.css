@@ -5182,6 +5182,34 @@ foliate-view::part(foot) {
   background-color: var(--bg-tertiary);
 }
 
+.tts-audiobook-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.tts-audiobook-actions:empty {
+  display: none;
+}
+
+.tts-progress-bar {
+  height: 4px;
+  border-radius: var(--radius-full);
+  background-color: var(--bg-tertiary);
+  overflow: hidden;
+}
+
+.tts-progress-fill {
+  height: 100%;
+  background-color: var(--accent-color);
+  transition: width 0.2s ease;
+}
+
+.tts-hint .spinner {
+  vertical-align: -2px;
+}
+
 .tts-mini-player {
   position: absolute;
   right: calc(16px + var(--sar, 0px));

@@ -1,3 +1,4 @@
+import type { TtsEngine } from './serverTts';
 export interface BookMetadata {
   title: string;
   author: string;
@@ -143,6 +144,10 @@ export interface ReaderSettings {
   ttsVoiceEn?: string;
   /** Text-to-speech speed, 1 = normal */
   ttsSpeed?: number;
+  /** Where read-aloud audio comes from; see `resolveTtsEngine` when absent */
+  ttsEngine?: TtsEngine;
+  /** Voice of the Folio server; its default voice when absent */
+  ttsServerVoice?: string;
 }
 
 export interface FootnoteData {

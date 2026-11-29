@@ -21,8 +21,10 @@ import { FootnoteModal } from './FootnoteModal';
 import { QuickReturnChip } from './QuickReturnChip';
 import { AnnotationPopover, SelectionInfo } from './AnnotationPopover';
 import { SettingsPopover } from './SettingsPopover';
-import { TtsMiniPlayer, TtsPanel } from './TtsPanel';
+import { TtsMiniPlayer, TtsPanel, resolveTtsEngine } from './TtsPanel';
 import { TtsNoVoiceError, TtsPlayer, type TtsView } from '../../services/ttsPlayer';
+import { ServerTtsPlayer, ServerTtsUnavailableError, type ServerTtsView } from '../../services/serverTtsPlayer';
+import type { AudioTrack } from '../../types/serverTts';
 import type { TtsPlaybackState } from '../../types/tts';
 import { BookInfoModal } from './BookInfoModal';
 import { ImageViewerModal, ImageViewerData, ViewerImageItem } from './ImageViewerModal';
@@ -51,6 +53,7 @@ import {
   syncBookData,
   pullBookProgress,
   getChapterCopy,
+  getDbServerBookId,
 } from '../../services/readerDb';
 import { getServerUrl, isUnauthorizedError } from '../../api/tokenManager';
 import { ChaptersBuildNoSessionError, buildChaptersBook } from '../../services/chaptersBuild';
@@ -366,6 +369,8 @@ export const FoliateReader: React.FC<FoliateReaderProps> = ({
   const isMobile = isMobileDevice();
   const isPinned = !isMobile && settings.sidebarPinned;
   const [metadata, setMetadata] = useState<BookMetadata | null>(null);
+  const metadataRef = useRef<BookMetadata | null>(null);
+  metadataRef.current = metadata;
   const [toc, setTOC] = useState<TOCItem[]>([]);
   const [currentHref, setCurrentHref] = useState<string | null>(null);
   const [chapterTitle, setChapterTitle] = useState<string>('');
@@ -428,6 +433,7 @@ export const FoliateReader: React.FC<FoliateReaderProps> = ({
   isTtsOpenRef.current = isTtsOpen;
   const [ttsState, setTtsState] = useState<TtsPlaybackState>('idle');
   const ttsPlayerRef = useRef<TtsPlayer | null>(null);
+  const serverTtsPlayerRef = useRef<ServerTtsPlayer | null>(null);
   const ttsBtnRef = useRef<HTMLButtonElement>(null);
   const [isBookInfoOpen, setIsBookInfoOpen] = useState<boolean>(false);
   const [bookOpenError, setBookOpenError] = useState<string | null>(null);
@@ -705,6 +711,8 @@ export const FoliateReader: React.FC<FoliateReaderProps> = ({
     if (err instanceof TtsNoVoiceError) {
       setIsTtsOpen(true);
       showSyncToast(t('tts.noVoice'), 'info');
+    } else if (err instanceof ServerTtsUnavailableError) {
+      showSyncToast(t('tts.serverUnavailableError'), 'error');
     } else {
       console.error('Read aloud failed:', err);
       showSyncToast(t('tts.failed', { error: String(err) }), 'error');
@@ -726,21 +734,68 @@ export const FoliateReader: React.FC<FoliateReaderProps> = ({
     return ttsPlayerRef.current;
   }, []);
 
+  // Voices of the Folio server: the server book the open file is (for its audiobook)
+  const serverConfigured = Boolean(getServerUrl());
+  const ttsEngine = resolveTtsEngine(settings, serverConfigured);
+  const [serverBookId, setServerBookId] = useState<string | null>(null);
+  const serverBookIdRef = useRef<string | null>(null);
+  serverBookIdRef.current = serverBookId;
+  const chapterCopyRef = useRef<ChapterCopy | null>(null);
+
+  const getServerTtsPlayer = useCallback((): ServerTtsPlayer => {
+    if (!serverTtsPlayerRef.current) {
+      serverTtsPlayerRef.current = new ServerTtsPlayer({
+        getView: () => (viewRef.current as ServerTtsView | null) ?? null,
+        getServerBookId: () => serverBookIdRef.current,
+        isChaptersCopy: () => chapterCopyRef.current !== null,
+        getVoice: () => settingsRef.current.ttsServerVoice ?? null,
+        getSpeed: () => settingsRef.current.ttsSpeed ?? 1,
+        getLanguage: () => {
+          const lang = metadataRef.current?.language;
+          return typeof lang === 'string' ? lang : Array.isArray(lang) && typeof lang[0] === 'string' ? lang[0] : null;
+        },
+        onStateChange: setTtsState,
+        onError: (err) => handleTtsErrorRef.current(err),
+      });
+    }
+    return serverTtsPlayerRef.current;
+  }, []);
+
   const handleTtsPlay = useCallback(() => {
-    void getTtsPlayer().start();
-  }, [getTtsPlayer]);
-  const handleTtsPause = useCallback(() => ttsPlayerRef.current?.pause(), []);
-  const handleTtsResume = useCallback(() => ttsPlayerRef.current?.resume(), []);
-  const handleTtsStop = useCallback(() => ttsPlayerRef.current?.stop(), []);
+    if (ttsEngine === 'server') {
+      ttsPlayerRef.current?.stop();
+      void getServerTtsPlayer().start();
+    } else {
+      serverTtsPlayerRef.current?.stop();
+      void getTtsPlayer().start();
+    }
+  }, [getTtsPlayer, getServerTtsPlayer, ttsEngine]);
+  const handleTtsPause = useCallback(() => {
+    ttsPlayerRef.current?.pause();
+    serverTtsPlayerRef.current?.pause();
+  }, []);
+  const handleTtsResume = useCallback(() => {
+    ttsPlayerRef.current?.resume();
+    serverTtsPlayerRef.current?.resume();
+  }, []);
+  const handleTtsStop = useCallback(() => {
+    ttsPlayerRef.current?.stop();
+    serverTtsPlayerRef.current?.stop();
+  }, []);
 
   // A new speed or voice applies from the next sentence on
   useEffect(() => {
     ttsPlayerRef.current?.refresh();
   }, [settings.ttsSpeed, settings.ttsVoiceRu, settings.ttsVoiceEn]);
+  useEffect(() => {
+    serverTtsPlayerRef.current?.refresh();
+  }, [settings.ttsSpeed, settings.ttsServerVoice]);
 
   useEffect(() => () => {
     ttsPlayerRef.current?.dispose();
     ttsPlayerRef.current = null;
+    serverTtsPlayerRef.current?.dispose();
+    serverTtsPlayerRef.current = null;
   }, []);
 
   // Message handed over by the previous opening of the book (e.g. after new chapters)
@@ -755,6 +810,7 @@ export const FoliateReader: React.FC<FoliateReaderProps> = ({
   const [chapterCopy, setChapterCopy] = useState<ChapterCopy | null>(null);
   const [isUpdatingChapters, setIsUpdatingChapters] = useState(false);
   const isUpdatingChaptersRef = useRef(false);
+  chapterCopyRef.current = chapterCopy;
   useEffect(() => {
     let cancelled = false;
     setChapterCopy(null);
@@ -765,6 +821,39 @@ export const FoliateReader: React.FC<FoliateReaderProps> = ({
       cancelled = true;
     };
   }, [bookId]);
+
+  // Looked up again when the read-aloud panel opens: the first sync of a local file records
+  // which server book it is.
+  useEffect(() => {
+    let cancelled = false;
+    const resolve = async () => {
+      if (chapterCopy) return chapterCopy.serverBookId;
+      if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(bookId)) return bookId;
+      return getDbServerBookId(bookId);
+    };
+    void resolve().then((id) => {
+      if (cancelled) return;
+      if (id !== serverBookIdRef.current) serverTtsPlayerRef.current?.invalidateTracks();
+      setServerBookId(id);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [bookId, chapterCopy, isTtsOpen]);
+
+  /** Whether a server track is read from this file: a volume holds only some chapters. */
+  const trackBelongs = useCallback(
+    (track: AudioTrack): boolean => {
+      if (!chapterCopy) return typeof track.spineIndex === 'number';
+      if (!track.chapterId) return false;
+      const sections = (viewRef.current as ServerTtsView | null)?.book?.sections ?? [];
+      return sections.some((section) => String(section.id ?? '').endsWith(`ch-${track.chapterId}.xhtml`));
+    },
+    // The sections change with the file, which `isTtsOpen` re-reads when the panel opens
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [chapterCopy, isTtsOpen],
+  );
+  const handleAudioChanged = useCallback(() => serverTtsPlayerRef.current?.invalidateTracks(), []);
 
   const handleUpdateChapters = useCallback(async () => {
     if (!chapterCopy || isUpdatingChaptersRef.current) return;
@@ -1364,6 +1453,7 @@ export const FoliateReader: React.FC<FoliateReaderProps> = ({
 
       // Clean up previous view
       ttsPlayerRef.current?.stop();
+      serverTtsPlayerRef.current?.stop();
       if (viewRef.current) {
         viewRef.current.close?.();
         viewRef.current.remove();
@@ -2389,6 +2479,7 @@ export const FoliateReader: React.FC<FoliateReaderProps> = ({
       paginatorRef.current?.destroy();
       paginatorRef.current = null;
       ttsPlayerRef.current?.stop();
+      serverTtsPlayerRef.current?.stop();
       if (viewRef.current) {
         try {
           viewRef.current.close?.();
@@ -2882,6 +2973,11 @@ export const FoliateReader: React.FC<FoliateReaderProps> = ({
         onStop={handleTtsStop}
         settings={settings}
         onUpdateSettings={onUpdateSettings}
+        engine={ttsEngine}
+        serverConfigured={serverConfigured}
+        serverBookId={serverBookId}
+        trackBelongs={trackBelongs}
+        onAudioChanged={handleAudioChanged}
       />
 
       {/* Selection / Annotation Popover */}

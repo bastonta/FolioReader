@@ -1,3 +1,4 @@
+mod audio_tracks;
 mod auth_proxy;
 mod chapters_book;
 mod chapters_epub;
@@ -67,6 +68,7 @@ pub fn run() {
         .manage(Mutex::new(AuthHttpClient::new()) as AuthHttpClientState)
         .manage(sync_manager::SyncLock::new())
         .manage(tts::TtsState::default())
+        .manage(audio_tracks::AudioDownloadState::default())
         .invoke_handler(tauri::generate_handler![
             auth_proxy::auth_login_proxy,
             auth_proxy::auth_login_2fa_proxy,
@@ -136,6 +138,12 @@ pub fn run() {
             tts::tts_download_voice,
             tts::tts_delete_voice,
             tts::tts_synthesize,
+            audio_tracks::audio_download_tracks,
+            audio_tracks::audio_cancel_download,
+            audio_tracks::audio_list_downloaded,
+            audio_tracks::audio_read_manifest,
+            audio_tracks::audio_read_track,
+            audio_tracks::audio_delete_downloaded,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

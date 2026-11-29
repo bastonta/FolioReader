@@ -6,3 +6,4 @@ export * from './libraryApi';
 export * from './statisticsApi';
 export * from './systemApi';
 
+export * from './audioApi';
