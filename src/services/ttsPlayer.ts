@@ -1,5 +1,5 @@
 import type { TtsAudio, TtsLang, TtsPlaybackState } from '../types/tts';
-import { ttsService } from './ttsService';
+import { TtsNoVoiceError, ttsService } from './ttsService';
 import { ReaderHighlighter } from './ttsHighlight';
 
 /** The part of foliate-js `TTS` (tts.js) the player uses. */
@@ -47,11 +47,16 @@ export interface TtsPlayerOptions {
   onError: (error: unknown) => void;
 }
 
-/** Thrown when no voice is chosen for the text; the UI asks to download one. */
-export class TtsNoVoiceError extends Error {
+export { TtsNoVoiceError };
+
+/**
+ * Thrown for English text with the device voices, which read Russian only; the UI points to
+ * the Edge and server voices.
+ */
+export class TtsUnsupportedLanguageError extends Error {
   constructor() {
-    super('No text-to-speech voice is installed');
-    this.name = 'TtsNoVoiceError';
+    super('The device voices read Russian text only');
+    this.name = 'TtsUnsupportedLanguageError';
   }
 }
 
@@ -138,16 +143,19 @@ export const parseSsml = (ssml: string): Utterance[] => {
 };
 
 /**
- * Synthesis with the Piper voices of the core (`tts_synthesize`): the voice chosen for the
- * language of the text, else any chosen voice.
+ * Synthesis with the Silero voices of the core (`tts_synthesize`), which read Russian only.
+ * English text stops playback with `TtsUnsupportedLanguageError`, unless the book says the
+ * passage is Russian (a foreign word or quote in a Russian book is read with what it has).
  */
 export const deviceSynthesize =
-  (getVoices: () => Partial<Record<TtsLang, string>>): Synthesize =>
+  (getVoice: () => string | undefined): Synthesize =>
   (utterance, speed) => {
-    const voices = getVoices();
-    const lang = detectLang(utterance.text, utterance.lang);
-    const voice = (lang && voices[lang]) || voices.ru || voices.en;
-    return voice ? ttsService.synthesize(voice, utterance.text, speed) : Promise.reject(new TtsNoVoiceError());
+    const voice = getVoice();
+    if (!voice) return Promise.reject(new TtsNoVoiceError());
+    if (detectLang(utterance.text, utterance.lang) === 'en' && utterance.lang !== 'ru') {
+      return Promise.reject(new TtsUnsupportedLanguageError());
+    }
+    return ttsService.synthesize(voice, utterance.text, speed);
   };
 
 interface QueueItem {

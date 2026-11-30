@@ -22,7 +22,13 @@ import { QuickReturnChip } from './QuickReturnChip';
 import { AnnotationPopover, SelectionInfo } from './AnnotationPopover';
 import { SettingsPopover } from './SettingsPopover';
 import { TtsMiniPlayer, TtsPanel, resolveTtsEngine } from './TtsPanel';
-import { TtsNoVoiceError, TtsPlayer, deviceSynthesize, type TtsView } from '../../services/ttsPlayer';
+import {
+  TtsNoVoiceError,
+  TtsPlayer,
+  TtsUnsupportedLanguageError,
+  deviceSynthesize,
+  type TtsView,
+} from '../../services/ttsPlayer';
 import { EdgeTTSClient, EdgeTtsUnavailableError } from '../../services/edgeTtsClient';
 import { ServerTtsPlayer, ServerTtsUnavailableError, type ServerTtsView } from '../../services/serverTtsPlayer';
 import type { AudioTrack } from '../../types/serverTts';
@@ -712,6 +718,9 @@ export const FoliateReader: React.FC<FoliateReaderProps> = ({
     if (err instanceof TtsNoVoiceError) {
       setIsTtsOpen(true);
       showSyncToast(t('tts.noVoice'), 'info');
+    } else if (err instanceof TtsUnsupportedLanguageError) {
+      setIsTtsOpen(true);
+      showSyncToast(t('tts.englishUnsupported'), 'info');
     } else if (err instanceof ServerTtsUnavailableError) {
       showSyncToast(t('tts.serverUnavailableError'), 'error');
     } else if (err instanceof EdgeTtsUnavailableError) {
@@ -724,11 +733,8 @@ export const FoliateReader: React.FC<FoliateReaderProps> = ({
   };
   const getTtsPlayer = useCallback((): TtsPlayer => {
     if (!ttsPlayerRef.current) {
-      // One player for both engines that read sentence by sentence: Piper and Edge voices
-      const device = deviceSynthesize(() => ({
-        ru: settingsRef.current.ttsVoiceRu,
-        en: settingsRef.current.ttsVoiceEn,
-      }));
+      // One player for both engines that read sentence by sentence: Silero and Edge voices
+      const device = deviceSynthesize(() => settingsRef.current.ttsVoiceRu);
       const edge = new EdgeTTSClient({
         getVoices: () => ({
           ru: settingsRef.current.ttsEdgeVoiceRu,
@@ -801,7 +807,7 @@ export const FoliateReader: React.FC<FoliateReaderProps> = ({
   // A new speed or voice applies from the next sentence on
   useEffect(() => {
     ttsPlayerRef.current?.refresh();
-  }, [settings.ttsSpeed, settings.ttsVoiceRu, settings.ttsVoiceEn, settings.ttsEdgeVoiceRu, settings.ttsEdgeVoiceEn]);
+  }, [settings.ttsSpeed, settings.ttsVoiceRu, settings.ttsEdgeVoiceRu, settings.ttsEdgeVoiceEn]);
   useEffect(() => {
     serverTtsPlayerRef.current?.refresh();
   }, [settings.ttsSpeed, settings.ttsServerVoice]);
