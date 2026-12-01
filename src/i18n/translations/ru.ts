@@ -625,7 +625,7 @@ export const ru: Partial<Record<TranslationKey, string>> = {
   "tts.deviceUpdate": "Обновить ({size})",
   "tts.deviceNoServer": "Голоса для устройства скачиваются с сервера Folio — подключитесь к серверу.",
   "tts.deviceServerUnavailable": "Сервер недоступен — голоса сейчас не скачать.",
-  "tts.deviceNotOnServer": "Сервер Folio не раздаёт голоса для устройства (TTS_DEVICE_MODELS_PATH).",
+  "tts.deviceNotOnServer": "Сервер Folio не раздаёт голоса для устройства (TTS_MODELS_PATH).",
   "tts.deviceLicense": "Модели Silero: CC BY-NC-SA 4.0, только некоммерческое использование.",
   "tts.englishUnsupported": "Голоса на устройстве читают только русский текст. Для английского выберите голоса Edge или сервера.",
   "tts.failed": "Не удалось прочитать вслух: {error}",

@@ -617,7 +617,7 @@ export const en = {
   "tts.deviceUpdate": "Update ({size})",
   "tts.deviceNoServer": "Voices for this device are downloaded from a Folio server — connect to one.",
   "tts.deviceServerUnavailable": "The server is unavailable — the voices cannot be downloaded now.",
-  "tts.deviceNotOnServer": "This Folio server does not offer voices for devices (TTS_DEVICE_MODELS_PATH).",
+  "tts.deviceNotOnServer": "This Folio server does not offer voices for devices (TTS_MODELS_PATH).",
   "tts.deviceLicense": "Silero models: CC BY-NC-SA 4.0, non-commercial use only.",
   "tts.englishUnsupported": "The device voices read Russian text only. For English choose the Edge or server voices.",
   "tts.failed": "Could not read aloud: {error}",
