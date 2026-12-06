@@ -112,8 +112,20 @@ export function voiceForEngine(
   return own[0] ?? multilingual[0] ?? engine.voices[0] ?? null;
 }
 
-const ENGINE_NAMES: Record<string, string> = { drama3: 'Drama 3', gemini: 'Gemini' };
+const ENGINE_NAMES: Record<string, string> = {
+  drama3: 'Drama 3',
+  qwen3: 'Qwen3-TTS',
+  cosyvoice3: 'CosyVoice3',
+  gemini: 'Gemini',
+};
 
 /** `Drama 3`, `Gemini`, else the engine's identifier. */
 export const engineName = (engine: TtsEngineInfo): string =>
   ENGINE_NAMES[engine.engine] ?? (engine.engine || engine.model || 'Server');
+
+/**
+ * `voice` as shown under its engine: without the `{engine}:` prefix the server gives voices of
+ * engines that share reference clips (`qwen3:enzo` → `enzo`).
+ */
+export const voiceLabel = (voice: string, engine: TtsEngineInfo | null | undefined): string =>
+  engine?.engine && voice.startsWith(`${engine.engine}:`) ? voice.slice(engine.engine.length + 1) : voice;

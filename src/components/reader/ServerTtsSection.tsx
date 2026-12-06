@@ -7,7 +7,7 @@ import { getFreshAccessToken, getServerUrl, refreshAccessToken } from '../../api
 import { AUDIO_DOWNLOAD_CANCELLED, audioDownloads } from '../../services/audioDownloads';
 import { bestTracks } from '../../services/serverTtsPlayer';
 import { formatDuration } from '../../services/timeFormat';
-import { engineName, resolveVoiceChoice, voiceForEngine } from '../../utils/serverVoiceChoice';
+import { engineName, resolveVoiceChoice, voiceForEngine, voiceLabel } from '../../utils/serverVoiceChoice';
 import type { TtsPlaybackState } from '../../types/tts';
 import type {
   AudioDownloadProgress,
@@ -135,10 +135,10 @@ export const ServerTtsSection: React.FC<ServerTtsSectionProps> = ({
       return lang;
     }
   };
-  const voiceOption = (v: string) => ({
-    value: v,
-    label: v === info?.defaultVoice ? t('tts.serverDefaultMark', { name: v }) : v,
-  });
+  const voiceOption = (v: string) => {
+    const name = voiceLabel(v, choice.engine);
+    return { value: v, label: v === info?.defaultVoice ? t('tts.serverDefaultMark', { name }) : name };
+  };
   const voiceGroups = [
     { label: choice.language ? languageName(choice.language) : '', options: choice.own.map(voiceOption) },
     { label: t('tts.serverMultilingual'), options: choice.multilingual.map(voiceOption) },
