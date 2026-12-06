@@ -41,6 +41,8 @@ interface TtsPanelProps {
   trackBelongs: (track: AudioTrack) => boolean;
   /** Called after the book's audio was downloaded or removed */
   onAudioChanged: () => void;
+  /** Language of the open book, to list server voices of it first */
+  bookLanguage?: string | null;
 }
 
 /**
@@ -72,6 +74,7 @@ export const TtsPanel: React.FC<TtsPanelProps> = ({
   serverBookId,
   trackBelongs,
   onAudioChanged,
+  bookLanguage = null,
 }) => {
   const { t } = useTranslation();
   const popoverRef = useRef<HTMLDivElement>(null);
@@ -331,6 +334,7 @@ export const TtsPanel: React.FC<TtsPanelProps> = ({
             trackBelongs={trackBelongs}
             voice={settings.ttsServerVoice}
             onVoiceChange={(voice) => onUpdateSettings({ ttsServerVoice: voice })}
+            bookLanguage={bookLanguage}
             onAudioChanged={onAudioChanged}
             playbackState={playbackState}
             onStop={onStop}

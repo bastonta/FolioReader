@@ -7,6 +7,7 @@ import { getFreshAccessToken, getServerUrl, refreshAccessToken } from '../../api
 import { AUDIO_DOWNLOAD_CANCELLED, audioDownloads } from '../../services/audioDownloads';
 import { bestTracks } from '../../services/serverTtsPlayer';
 import { formatDuration } from '../../services/timeFormat';
+import { engineName, resolveVoiceChoice, voiceForEngine } from '../../utils/serverVoiceChoice';
 import type { TtsPlaybackState } from '../../types/tts';
 import type {
   AudioDownloadProgress,
@@ -14,8 +15,6 @@ import type {
   DownloadedAudioTrack,
   ServerTtsInfo,
 } from '../../types/serverTts';
-
-const DEFAULT_VOICE = '';
 
 const formatSize = (bytes: number) => {
   const mb = bytes / (1024 * 1024);
@@ -34,6 +33,8 @@ interface ServerTtsSectionProps {
   /** Chosen server voice; absent: the server's default */
   voice?: string;
   onVoiceChange: (voice: string | undefined) => void;
+  /** Language of the book (`ru`, `en-US`): only voices that read it are listed */
+  bookLanguage?: string | null;
   /** Called after audio was downloaded or removed */
   onAudioChanged: () => void;
   playbackState: TtsPlaybackState;
@@ -50,11 +51,12 @@ export const ServerTtsSection: React.FC<ServerTtsSectionProps> = ({
   trackBelongs,
   voice,
   onVoiceChange,
+  bookLanguage = null,
   onAudioChanged,
   playbackState,
   onStop,
 }) => {
-  const { t } = useTranslation();
+  const { t, resolvedLanguage } = useTranslation();
   /** `undefined`: loading; `null`: the server cannot be reached */
   const [info, setInfo] = useState<ServerTtsInfo | null | undefined>(undefined);
   /** `undefined`: loading; `null`: the server cannot be reached */
@@ -114,11 +116,35 @@ export const ServerTtsSection: React.FC<ServerTtsSectionProps> = ({
     .map((d) => d.track)
     .filter((tr) => trackBelongs(tr) && (effectiveVoice === null || tr.voice === effectiveVoice));
 
-  const voiceOptions = useMemo(() => {
-    const names = new Set(info?.voices ?? []);
-    for (const d of downloaded) names.add(d.track.voice);
-    return [...names];
+  // Engine (only when there is a choice), then a voice that reads the book's language
+  const choice = resolveVoiceChoice(info ?? undefined, voice ?? null, bookLanguage);
+  /** The server's default voice is kept as absent, so a later change of default applies */
+  const chooseVoice = (next: string | null) =>
+    onVoiceChange(next && next !== info?.defaultVoice ? next : undefined);
+  // Voices of downloaded audiobooks the server does not offer (offline, or a removed voice)
+  const offlineVoices = useMemo(() => {
+    const offered = new Set(info?.voices ?? []);
+    return [...new Set(downloaded.map((d) => d.track.voice))].filter((v) => !offered.has(v));
   }, [info, downloaded]);
+
+  const languageName = (lang: string) => {
+    try {
+      const name = new Intl.DisplayNames([resolvedLanguage], { type: 'language' }).of(lang) ?? lang;
+      return name.charAt(0).toLocaleUpperCase(resolvedLanguage) + name.slice(1);
+    } catch {
+      return lang;
+    }
+  };
+  const voiceOption = (v: string) => ({
+    value: v,
+    label: v === info?.defaultVoice ? t('tts.serverDefaultMark', { name: v }) : v,
+  });
+  const voiceGroups = [
+    { label: choice.language ? languageName(choice.language) : '', options: choice.own.map(voiceOption) },
+    { label: t('tts.serverMultilingual'), options: choice.multilingual.map(voiceOption) },
+    { label: t('tts.serverOtherLanguages'), options: choice.other ? [voiceOption(choice.other)] : [] },
+    { label: t('tts.serverOfflineVoices'), options: offlineVoices.map((v) => ({ value: v, label: v })) },
+  ].filter((g) => g.options.length > 0);
 
   const handleDownload = async () => {
     if (!serverBookId || missing.length === 0) return;
@@ -160,7 +186,6 @@ export const ServerTtsSection: React.FC<ServerTtsSectionProps> = ({
     }
   };
 
-  const selectedVoice = voice && voiceOptions.includes(voice) ? voice : DEFAULT_VOICE;
   const percent =
     progress && progress.totalBytes > 0
       ? Math.min(100, Math.floor((progress.receivedBytes / progress.totalBytes) * 100))
@@ -168,21 +193,37 @@ export const ServerTtsSection: React.FC<ServerTtsSectionProps> = ({
 
   return (
     <>
+      {choice.showEngine && (
+        <div className="settings-section">
+          <label className="settings-label">{t('tts.serverEngine')}</label>
+          <Select<string>
+            value={choice.engine?.engine ?? ''}
+            onChange={(id) => {
+              const engine = choice.engines.find((e) => e.engine === id);
+              if (engine) chooseVoice(voiceForEngine(info ?? undefined, engine, bookLanguage));
+            }}
+            options={choice.engines.map((e) => {
+              const name = e.engine === info?.defaultEngine ? t('tts.serverDefaultMark', { name: engineName(e) }) : engineName(e);
+              return {
+                value: e.engine,
+                label: e.available ? name : t('tts.serverEngineUnavailable', { name }),
+                subtext: e.model,
+              };
+            })}
+            aria-label={t('tts.serverEngine')}
+          />
+        </div>
+      )}
       <div className="settings-section">
         <label className="settings-label">{t('tts.serverVoice')}</label>
         <Select<string>
-          value={selectedVoice}
-          onChange={(val) => onVoiceChange(val || undefined)}
-          disabled={voiceOptions.length === 0}
-          options={[
-            {
-              value: DEFAULT_VOICE,
-              label: info?.defaultVoice
-                ? t('tts.serverDefaultVoice', { voice: info.defaultVoice })
-                : t('tts.serverDefaultVoicePlain'),
-            },
-            ...voiceOptions.map((v) => ({ value: v, label: v })),
-          ]}
+          value={choice.voice ?? effectiveVoice ?? ''}
+          onChange={(val) => chooseVoice(val || null)}
+          disabled={voiceGroups.length === 0}
+          placeholder={t('tts.serverDefaultVoicePlain')}
+          {...(voiceGroups.length === 1
+            ? { options: voiceGroups[0].options }
+            : { groups: voiceGroups.map((g) => ({ ...g, label: g.label || t('tts.serverVoices') })) })}
           aria-label={t('tts.serverVoice')}
         />
         {info === undefined && (

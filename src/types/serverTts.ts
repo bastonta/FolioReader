@@ -4,10 +4,28 @@
 /** Audio formats of the server's text to speech. */
 export type ServerAudioFormat = 'wav' | 'mp3' | 'opus';
 
+/** A synthesis engine of `GET /tts` and its voices. */
+export interface ServerTtsEngineInfo {
+  /** `drama3`, `gemini`, … */
+  engine: string;
+  model: string;
+  voices: string[];
+  /** Languages of the voices (`ru`, `en`), sorted; asked for only when there are two or more. */
+  languages: string[];
+  /** Languages of each voice; empty for a voice that is not tied to a language (multilingual). */
+  voiceLanguages: Record<string, string[]>;
+  available: boolean;
+}
+
 /** `GET /tts`: what text to speech offers on the server. */
 export interface ServerTtsInfo {
   enabled: boolean;
   available: boolean;
+  model?: string | null;
+  /** The engines and their voices, the default engine first (absent on older servers). */
+  engines?: ServerTtsEngineInfo[];
+  /** Engine of the default voice. */
+  defaultEngine?: string | null;
   voices: string[];
   defaultVoice?: string | null;
   formats: ServerAudioFormat[];

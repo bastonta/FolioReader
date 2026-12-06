@@ -204,6 +204,12 @@ export const extractFootnoteData = async (
   }
 };
 
+/** The first language of the book's metadata (`ru`, `en-US`). */
+const bookLanguageOf = (metadata: BookMetadata | null | undefined): string | null => {
+  const lang = metadata?.language;
+  return typeof lang === 'string' ? lang : Array.isArray(lang) && typeof lang[0] === 'string' ? lang[0] : null;
+};
+
 const getReaderCSS = (settings: ReaderSettings, customFontsCss: string = '') => {
   const themeColors: Record<string, { bg: string; text: string; link: string }> = {
     light: { bg: '#ffffff', text: '#2e3436', link: '#1a5fb4' },
@@ -771,10 +777,7 @@ export const FoliateReader: React.FC<FoliateReaderProps> = ({
         isChaptersCopy: () => chapterCopyRef.current !== null,
         getVoice: () => settingsRef.current.ttsServerVoice ?? null,
         getSpeed: () => settingsRef.current.ttsSpeed ?? 1,
-        getLanguage: () => {
-          const lang = metadataRef.current?.language;
-          return typeof lang === 'string' ? lang : Array.isArray(lang) && typeof lang[0] === 'string' ? lang[0] : null;
-        },
+        getLanguage: () => bookLanguageOf(metadataRef.current),
         onStateChange: setTtsState,
         onError: (err) => handleTtsErrorRef.current(err),
       });
@@ -2999,6 +3002,7 @@ export const FoliateReader: React.FC<FoliateReaderProps> = ({
         serverBookId={serverBookId}
         trackBelongs={trackBelongs}
         onAudioChanged={handleAudioChanged}
+        bookLanguage={bookLanguageOf(metadata)}
       />
 
       {/* Selection / Annotation Popover */}
