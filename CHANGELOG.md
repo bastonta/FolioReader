@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-14
+
 ### Added
 - Read aloud: offline text-to-speech in the reader (headphones button in the header). The Silero voices (Russian, 5 voices, one pack of about 140 MB) are downloaded from the Folio server once and run on the device with ONNX Runtime; reading starts at the visible page, highlights the sentence being read, turns pages and chapters, and can be paused, resumed and stopped from the panel or the mini player; the speed is adjustable (0.5×–2×). Numbers, dates, units and common abbreviations are read as words, numerals agreeing with what they belong to (`в 1912 году`, `1 мая`, `5 %`); Roman numerals are read as ordinals from their context (`XIX века`, `глава IV`, `Пётр I`, `при Екатерине II`, `II мировой войны`). Stress marks and ё come from silero-stress, homographs included (phrase rules, then its BERT model). English text is not read by the device voices: the panel points to the Edge and server voices. The models are licensed CC BY-NC-SA 4.0 (Silero TTS, non-commercial use only) and MIT (silero-stress).
 - Read aloud with the voices of the Folio server ("Folio server" in the read-aloud panel; chosen by default when the server is configured and no device voice was set up). Paragraphs go to `POST /tts/synthesize` a few ahead of playback and the sentence being read is highlighted from the server's timings; a voice or speed change applies at once. Works for any book, also one that is not on the server.
