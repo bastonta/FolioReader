@@ -5112,47 +5112,6 @@ foliate-view::part(foot) {
   word-break: break-word;
 }
 
-.tts-voice-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-}
-
-.tts-voice-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 44px;
-  padding: 4px 6px 4px 10px;
-}
-
-.tts-voice-item + .tts-voice-item {
-  border-top: 1px solid var(--border-subtle);
-}
-
-.tts-voice-info {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.tts-voice-name {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text-primary);
-}
-
-.tts-voice-meta {
-  font-size: 11px;
-  color: var(--text-muted);
-}
-
 .tts-voice-progress {
   display: flex;
   align-items: center;

@@ -138,8 +138,6 @@ export interface ReaderSettings {
   autoCheckUpdates?: boolean;
   includePrereleases?: boolean;
   footerDisplayMode?: FooterDisplayMode;
-  /** Device voice (`TtsVoice.id` of the Silero pack, e.g. `xenia`); reads Russian text */
-  ttsVoiceRu?: string;
   /** Text-to-speech speed, 1 = normal */
   ttsSpeed?: number;
   /** Where read-aloud audio comes from; see `resolveTtsEngine` when absent */

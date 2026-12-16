@@ -6,7 +6,6 @@ mod db;
 mod fs_manager;
 mod reader_commands;
 mod sync_manager;
-mod tts;
 
 use auth_proxy::{AuthHttpClient, AuthHttpClientState};
 use std::path::PathBuf;
@@ -57,6 +56,13 @@ pub fn run() {
             let app_handle = app.handle();
             let base_dir = get_app_base_dir(app_handle).unwrap_or_else(|_| PathBuf::from("."));
             let db_path = base_dir.join("folio_local.db");
+            // Silero voices of earlier versions (offline read aloud was removed): about 140 MB.
+            let old_voices = base_dir.join("tts");
+            if old_voices.is_dir() {
+                std::thread::spawn(move || {
+                    let _ = std::fs::remove_dir_all(old_voices);
+                });
+            }
 
             tauri::async_runtime::block_on(async move {
                 let pool = db::init_db_or_recover(&db_path)
@@ -69,7 +75,6 @@ pub fn run() {
         })
         .manage(Mutex::new(AuthHttpClient::new()) as AuthHttpClientState)
         .manage(sync_manager::SyncLock::new())
-        .manage(tts::TtsState::default())
         .manage(audio_tracks::AudioDownloadState::default())
         .invoke_handler(tauri::generate_handler![
             auth_proxy::auth_login_proxy,
@@ -136,12 +141,6 @@ pub fn run() {
             fs_manager::clear_covers_cache,
             fs_manager::load_app_settings,
             fs_manager::save_app_settings,
-            tts::tts_installed_pack,
-            tts::tts_list_voices,
-            tts::tts_download_pack_file,
-            tts::tts_install_pack,
-            tts::tts_delete_pack,
-            tts::tts_synthesize,
             audio_tracks::audio_download_tracks,
             audio_tracks::audio_cancel_download,
             audio_tracks::audio_list_downloaded,

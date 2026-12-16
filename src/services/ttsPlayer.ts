@@ -1,5 +1,4 @@
-import type { TtsAudio, TtsLang, TtsPlaybackState } from '../types/tts';
-import { TtsNoVoiceError, ttsService } from './ttsService';
+import type { TtsLang, TtsPlaybackState } from '../types/tts';
 import { ReaderHighlighter } from './ttsHighlight';
 
 /** The part of foliate-js `TTS` (tts.js) the player uses. */
@@ -32,8 +31,8 @@ export interface Utterance {
   lang: TtsLang | null;
 }
 
-/** Audio of one utterance: PCM samples (device voices) or an encoded file (MP3 of Edge voices). */
-export type SpeechAudio = TtsAudio | Blob;
+/** Audio of one utterance: an encoded file (MP3 of Edge voices). */
+export type SpeechAudio = Blob;
 
 /** Turns an utterance into audio: the engine behind the player. */
 export type Synthesize = (utterance: Utterance, speed: number) => Promise<SpeechAudio>;
@@ -45,19 +44,6 @@ export interface TtsPlayerOptions {
   getSpeed: () => number;
   onStateChange: (state: TtsPlaybackState) => void;
   onError: (error: unknown) => void;
-}
-
-export { TtsNoVoiceError };
-
-/**
- * Thrown for English text with the device voices, which read Russian only; the UI points to
- * the Edge and server voices.
- */
-export class TtsUnsupportedLanguageError extends Error {
-  constructor() {
-    super('The device voices read Russian text only');
-    this.name = 'TtsUnsupportedLanguageError';
-  }
 }
 
 const XML_NS = 'http://www.w3.org/XML/1998/namespace';
@@ -141,22 +127,6 @@ export const parseSsml = (ssml: string): Utterance[] => {
   flush();
   return pieces;
 };
-
-/**
- * Synthesis with the Silero voices of the core (`tts_synthesize`), which read Russian only.
- * English text stops playback with `TtsUnsupportedLanguageError`, unless the book says the
- * passage is Russian (a foreign word or quote in a Russian book is read with what it has).
- */
-export const deviceSynthesize =
-  (getVoice: () => string | undefined): Synthesize =>
-  (utterance, speed) => {
-    const voice = getVoice();
-    if (!voice) return Promise.reject(new TtsNoVoiceError());
-    if (detectLang(utterance.text, utterance.lang) === 'en' && utterance.lang !== 'ru') {
-      return Promise.reject(new TtsUnsupportedLanguageError());
-    }
-    return ttsService.synthesize(voice, utterance.text, speed);
-  };
 
 interface QueueItem {
   utterance: Utterance;
@@ -342,14 +312,9 @@ export class TtsPlayer {
   /** Decoded ahead of playback, so that the next sentence starts right away. */
   async #toBuffer(audio: SpeechAudio): Promise<AudioBuffer> {
     const context = this.#ensureContext();
-    if (audio instanceof Blob) {
-      // An empty file: nothing to say for this utterance
-      if (audio.size === 0) return context.createBuffer(1, 1, context.sampleRate);
-      return context.decodeAudioData(await audio.arrayBuffer());
-    }
-    const buffer = context.createBuffer(1, Math.max(1, audio.samples.length), audio.sampleRate);
-    buffer.copyToChannel(audio.samples, 0);
-    return buffer;
+    // An empty file: nothing to say for this utterance
+    if (audio.size === 0) return context.createBuffer(1, 1, context.sampleRate);
+    return context.decodeAudioData(await audio.arrayBuffer());
   }
 
   /** Opens the next section and queues its text. False at the end of the book. */

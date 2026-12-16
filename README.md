@@ -21,7 +21,7 @@
 - **Flexible Layouts**: Paginated (single page or two-column spread) and continuous vertical scroll modes.
 - **Interactive Navigation**: Interactive Table of Contents (TOC), progress bar scrubber, footnote popups, and reading percentage indicators.
 - **Touch & Gesture Support**: Configurable page turning via taps, swipe gestures, or keyboard shortcuts.
-- **Read Aloud**: Offline text-to-speech with the Russian [Silero](https://github.com/snakers4/silero-models) voices, downloaded from your Folio server and run on the device with ONNX Runtime: numbers, dates and Roman numerals read as words, stress marks and ё from [silero-stress](https://github.com/snakers4/silero-stress); highlights the sentence being read and turns pages and chapters on its own. Also Microsoft Edge voices and the voices of the Folio server.
+- **Read Aloud**: Microsoft Edge voices and the voices of the Folio server (with audiobooks the server read in advance, downloaded for offline listening); highlights the sentence being read and turns pages and chapters on its own.
 
 ### 🖍️ Annotations & Bookmarks
 
@@ -146,7 +146,7 @@ FolioReader/
 - **Database**: [SQLx](https://github.com/launchbadge/sqlx) with SQLite
 - **Networking**: [Reqwest](https://github.com/seanmonstar/reqwest) (with cookie jar)
 - **Serialization**: [Serde](https://serde.rs/) & [serde_json](https://github.com/serde-rs/json)
-- **Text-to-Speech**: [ONNX Runtime](https://onnxruntime.ai/) via [`ort`](https://ort.pyke.io/) running Silero TTS v5 and silero-stress (converted by `folio/tools/silero_export`); online Microsoft Edge voices over `tauri-plugin-websocket`
+- **Text-to-Speech**: online Microsoft Edge voices over `tauri-plugin-websocket`; the Folio server's voices over its API
 
 ---
 
@@ -230,4 +230,3 @@ Folio Reader is part of the Folio e-book ecosystem:
 
 This project is licensed under the **MIT License** - see the [LICENSE](LICENSE) file for details.
 
-**Third-party components:** application builds include [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT). The read-aloud voices are not part of the application: they are downloaded from the Folio server you connect to. Silero TTS models are licensed [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) (non-commercial use only), silero-stress is MIT; see `NOTICE.txt` of the pack.

@@ -29,7 +29,6 @@ configure<ApplicationExtension> {
     packaging {
         jniLibs {
             useLegacyPackaging = false
-            // libonnxruntime.so (read-aloud voices) is put into jniLibs by the Rust build script.
         }
     }
     signingConfigs {

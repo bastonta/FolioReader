@@ -23,10 +23,7 @@ import { AnnotationPopover, SelectionInfo } from './AnnotationPopover';
 import { SettingsPopover } from './SettingsPopover';
 import { TtsMiniPlayer, TtsPanel, resolveTtsEngine } from './TtsPanel';
 import {
-  TtsNoVoiceError,
   TtsPlayer,
-  TtsUnsupportedLanguageError,
-  deviceSynthesize,
   type TtsView,
 } from '../../services/ttsPlayer';
 import { EdgeTTSClient, EdgeTtsUnavailableError } from '../../services/edgeTtsClient';
@@ -721,13 +718,7 @@ export const FoliateReader: React.FC<FoliateReaderProps> = ({
   // message is translated into the language chosen at the time.
   const handleTtsErrorRef = useRef<(err: unknown) => void>(() => {});
   handleTtsErrorRef.current = (err: unknown) => {
-    if (err instanceof TtsNoVoiceError) {
-      setIsTtsOpen(true);
-      showSyncToast(t('tts.noVoice'), 'info');
-    } else if (err instanceof TtsUnsupportedLanguageError) {
-      setIsTtsOpen(true);
-      showSyncToast(t('tts.englishUnsupported'), 'info');
-    } else if (err instanceof ServerTtsUnavailableError) {
+    if (err instanceof ServerTtsUnavailableError) {
       showSyncToast(t('tts.serverUnavailableError'), 'error');
     } else if (err instanceof EdgeTtsUnavailableError) {
       console.error('Edge voices failed:', err.reason);
@@ -739,8 +730,7 @@ export const FoliateReader: React.FC<FoliateReaderProps> = ({
   };
   const getTtsPlayer = useCallback((): TtsPlayer => {
     if (!ttsPlayerRef.current) {
-      // One player for both engines that read sentence by sentence: Silero and Edge voices
-      const device = deviceSynthesize(() => settingsRef.current.ttsVoiceRu);
+      // The player that reads sentence by sentence: Edge voices
       const edge = new EdgeTTSClient({
         getVoices: () => ({
           ru: settingsRef.current.ttsEdgeVoiceRu,
@@ -749,10 +739,7 @@ export const FoliateReader: React.FC<FoliateReaderProps> = ({
       });
       ttsPlayerRef.current = new TtsPlayer({
         getView: () => (viewRef.current as TtsView | null) ?? null,
-        synthesize: (utterance, speed) =>
-          resolveTtsEngine(settingsRef.current, Boolean(getServerUrl())) === 'edge'
-            ? edge.synthesize(utterance, speed)
-            : device(utterance, speed),
+        synthesize: (utterance, speed) => edge.synthesize(utterance, speed),
         getSpeed: () => settingsRef.current.ttsSpeed ?? 1,
         onStateChange: setTtsState,
         onError: (err) => handleTtsErrorRef.current(err),
@@ -810,7 +797,7 @@ export const FoliateReader: React.FC<FoliateReaderProps> = ({
   // A new speed or voice applies from the next sentence on
   useEffect(() => {
     ttsPlayerRef.current?.refresh();
-  }, [settings.ttsSpeed, settings.ttsVoiceRu, settings.ttsEdgeVoiceRu, settings.ttsEdgeVoiceEn]);
+  }, [settings.ttsSpeed, settings.ttsEdgeVoiceRu, settings.ttsEdgeVoiceEn]);
   useEffect(() => {
     serverTtsPlayerRef.current?.refresh();
   }, [settings.ttsSpeed, settings.ttsServerVoice]);
