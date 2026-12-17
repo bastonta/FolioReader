@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-17
+
 ### Removed
 - Read aloud on the device with the Silero voices (and silero-stress): the "On device" engine of the read-aloud panel, ONNX Runtime and the voice pack download. Edge voices and the voices of the Folio server remain; without a server the panel reads with Edge. Voices already downloaded (about 140 MB) are deleted at startup.
 
